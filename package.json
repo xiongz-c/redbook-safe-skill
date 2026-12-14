@@ -1,6 +1,6 @@
 {
   "name": "xhs-agent-skill",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A Xiaohongshu (小红书) CLI wrapper and Agent Skill powered by @lucasygu/redbook",
   "license": "MIT",
