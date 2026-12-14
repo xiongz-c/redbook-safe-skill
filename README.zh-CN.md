@@ -1,12 +1,12 @@
 # redbook-safe-skill
 
-基于 [@lucasygu/redbook](https://github.com/lucasygu/redbook) 的小红书只读 Agent Skill。可用于搜索笔记、阅读评论、查看作者和自己的收藏。已有上游保存的登录状态时，查询无需启动浏览器。无需绑定聊天平台。
+基于 [@lucasygu/redbook](https://github.com/lucasygu/redbook) 的小红书安全 Agent Skill。支持搜索笔记、阅读评论、查看作者与收藏、主页信息流、限流检测、爆款分析，以及可选的限频写操作。不依赖特定聊天平台。
 
 [English](README.md) · [技能指令](SKILL.md) · [第三方依赖](THIRD_PARTY_NOTICES.md)
 
 ## 安装
 
-需要 Node.js 22 或更高版本。下面以 Codex 的个人技能目录为例，单独使用命令行时可以自行选择目录。
+需要 Node.js 22 或更高版本：
 
 ```sh
 git clone https://github.com/xiongz-c/redbook-safe-skill.git ~/.agents/skills/redbook-safe-skill
@@ -15,24 +15,26 @@ npm ci --ignore-scripts
 node scripts/run.mjs doctor
 ```
 
-重启 Agent 加载技能。自检返回 `ok` 后即可查询。若只使用上游已保存的登录状态，安装时可加 `--omit=optional` 省去浏览器自动化依赖。
+自检返回 `{"status":"ok"}` 后即可使用。若只使用上游已保存的登录状态，安装时可加 `--omit=optional` 省去 Playwright 依赖。
 
-## 登录与使用
+## 登录方式
 
-如果自检返回 `login_required`，可以按[上游说明](https://github.com/lucasygu/redbook#readme)配置本机登录，也可以在本人的私密交互终端运行 `npm run login`。短信助手需要完整安装、Chrome 或 Chromium，以及支持浏览器沙箱的普通用户环境，无需图形桌面。先阅读平台协议，再自行决定是否同意并请求短信。手机号和验证码在本机隐藏输入，切勿发到聊天窗口。
+1. **已有登录文件**：使用 `~/.redbook/cookies.json` 或 `REDBOOK_COOKIE_FILE` 指定的路径。
+2. **本地桌面浏览器登录**：在同一台有桌面的电脑上，Agent 可直接运行 `node scripts/run.mjs login-browser`，用户在打开的官网窗口登录后关闭窗口即可。无桌面环境返回 `desktop_required`。
+3. **本机交互终端登录**：在私密终端运行 `npm run login`，隐藏输入手机号与验证码。
+4. **无头容器 / 远程两步短信登录**（适合无 TTY、无桌面的服务器或 Docker 容器）：
+   - 第一步：`node scripts/run.mjs login-sms "<手机号>"` —— 触发发送短信并返回 `{"status":"sms_sent","screenshot":"..."}`。
+   - 第二步：`node scripts/run.mjs login-sms "<手机号>" "<验证码>"` —— 提交验证码、校验 `whoami`、激活配置，并在设置了 `REDBOOK_COOKIE_FILE` 时同步导出 cookie。
 
-短信登录仍处于实验阶段。离线测试无法验证真实短信送达、线上页面或账号权限。遇到额外验证、登录未完成、权限不足时请停止操作，直接到平台核查。使用独立浏览器配置时，上游可能仍需要访问浏览器。
+遇到额外验证、登录未完成、权限不足时请停止操作。切勿泄露 cookie、token 或隐私信息。
 
-```sh
-node scripts/run.mjs search "城市徒步"
-node scripts/run.mjs read "<笔记链接>"
-node scripts/run.mjs comments "<笔记链接>"
-```
+## 常用命令与环境变量
 
-工具会拒绝并发调用。普通命令间隔 10 秒，读取笔记和评论前间隔 20 秒。间隔只约束命令启动，上游单次调用可能产生多个请求。使用前请遵守平台条款并尊重作者隐私。
-
-默认自动查找浏览器，可用 `CHROMIUM_PATH` 指定可执行文件。状态目录默认是 `~/.redbook-safe`，可用 `REDBOOK_SAFE_HOME` 指定绝对路径。上游登录文件可用 `REDBOOK_COOKIE_FILE` 指定。成功验证的独立浏览器配置优先。请将状态和登录文件保存在仓库之外的私有目录，避免同步、上传或随问题报告分享。
+- **只读与分析命令**：`doctor`、`whoami`、`search`、`read`、`comments`、`user`、`user-posts`、`topics`、`favorites`、`feed`、`health`、`boards`、`board`、`followers`、`following`、`analyze-viral`、`viral-template`、`account-report`、`render`
+- **写操作命令**（默认禁用，需设置 `REDBOOK_SAFE_ALLOW_WRITE=1`）：`post`、`comment`、`reply`、`batch-reply`、`collect`、`uncollect`、`like`、`delete`
+- **并发与限频**：串行加锁（并发返回 `busy`）。基础间隔：列表/搜索 10 秒、详情/分析 20 秒、写操作 180 秒，默认带 `±50%` 随机抖动（`REDBOOK_SAFE_JITTER_PCT` 可调，`REDBOOK_SAFE_DISABLE=1` 仅用于紧急调试）。
+- **常用环境变量**：`REDBOOK_SAFE_HOME`、`REDBOOK_CHROME_PROFILE`、`REDBOOK_COOKIE_FILE`、`CHROMIUM_PATH`、`REDBOOK_NO_SANDBOX`、`REDBOOK_AUTH_SCREENSHOT_DIR`、`REDBOOK_SAFE_ALLOW_WRITE`、`REDBOOK_SAFE_JITTER_PCT`、`REDBOOK_SAFE_DISABLE`。
 
 ## 许可与致谢
 
-本项目采用 [MIT 许可证](LICENSE)。搜索、笔记、评论等核心能力由 Lucas Gu 的 @lucasygu/redbook 提供，采用 MIT 许可证。可选登录功能依赖 Apache-2.0 许可的 Playwright Core。依赖各自保留原许可。项目独立维护，与小红书及上游作者无官方关联。
+本项目采用 [MIT 许可证](LICENSE)。核心能力由 Lucas Gu 的 @lucasygu/redbook（MIT）提供，可选浏览器自动化依赖 Playwright Core（Apache-2.0）。

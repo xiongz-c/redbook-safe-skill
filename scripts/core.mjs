@@ -1,6 +1,6 @@
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync,
   rmdirSync, statSync, writeFileSync } from 'node:fs'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { homedir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -8,15 +8,39 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 export const cli = fileURLToPath(new URL('../node_modules/@lucasygu/redbook/dist/cli.js', import.meta.url))
 export const root = process.env.REDBOOK_SAFE_HOME || join(homedir(), '.redbook-safe')
-export const profile = join(root, 'profile')
-export const detail = new Set(['read', 'comments'])
-const single = new Set(['search', 'topics', 'user', 'user-posts', ...detail])
-const zero = new Set(['doctor', 'login', 'whoami', 'favorites'])
+export const profile = process.env.REDBOOK_CHROME_PROFILE || join(root, 'profile')
 
-export function valid([cmd, ...args]) {
+export const detail = new Set(['read', 'comments', 'board', 'analyze-viral', 'viral-template', 'account-report'])
+export const writeCommands = new Set(['post', 'comment', 'reply', 'batch-reply', 'collect', 'uncollect', 'like', 'delete'])
+const single = new Set(['search', 'topics', 'user', 'user-posts', 'followers', 'following', ...detail])
+const zero = new Set(['doctor', 'login', 'login-browser', 'whoami', 'favorites', 'feed', 'health', 'boards'])
+const multiArg = new Set(['viral-template', 'account-report', 'render'])
+const blockedFlags = new Set(['--chrome-profile', '--cookie-source', '--cookie-string', '--platform', '--global', '--help', '-h'])
+
+export function valid([cmd, ...args], env = process.env) {
+  if (!cmd || /[\x00-\x1f]/.test(cmd)) return false
+  if (args.some(a => typeof a !== 'string' || !a.trim() || /[\x00-\x1f]/.test(a))) return false
+  if (cmd === 'login-sms') return args.length >= 1 && args.length <= 2 && !args[0].startsWith('-') && !(args[1]?.startsWith('-'))
   if (zero.has(cmd)) return args.length === 0
-  return single.has(cmd) && args.length === 1 && !!args[0].trim() &&
-    !args[0].trim().startsWith('-') && !/[\x00-\x1f]/.test(args[0])
+  if (writeCommands.has(cmd)) {
+    if (env.REDBOOK_SAFE_ALLOW_WRITE !== '1') return false
+    return args.length >= 1 && !args.some(a => blockedFlags.has(a.split('=')[0]))
+  }
+  if (multiArg.has(cmd)) {
+    return args.length >= 1 && !args[0].startsWith('-') && !args.some(a => blockedFlags.has(a.split('=')[0]))
+  }
+  return single.has(cmd) && args.length === 1 && !args[0].trim().startsWith('-')
+}
+
+export function cooldownMs(cmd, env = process.env) {
+  if (env.REDBOOK_SAFE_DISABLE === '1') return 0
+  const base = writeCommands.has(cmd) ? 180_000 : detail.has(cmd) ? 20_000 : 10_000
+  const rawPct = env.REDBOOK_SAFE_JITTER_PCT
+  const pct = rawPct === undefined ? 0.5 : Math.max(0, Math.min(1, Number(rawPct) / 100))
+  if (!Number.isFinite(pct) || pct === 0) return base
+  const min = Math.max(0, base * (1 - pct))
+  const max = base * (1 + pct)
+  return Math.round(min + Math.random() * (max - min))
 }
 
 export function browser(env = process.env) {
@@ -100,4 +124,16 @@ export function query(cmd, args, useProfile = existsSync(join(root, 'active'))) 
   return decode(cmd, spawnSync(process.execPath, [cli, cmd, ...args, ...flags], {
     env, encoding: 'utf8', timeout: 60000, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']
   }))
+}
+
+export function exportCookies(cookieFile = process.env.REDBOOK_COOKIE_FILE) {
+  if (!cookieFile || !existsSync(join(profile, 'Default'))) return false
+  mkdirSync(dirname(cookieFile), { recursive: true, mode: 0o700 })
+  const env = { ...process.env, HOME: root, USERPROFILE: root }
+  const res = spawnSync(process.execPath, [
+    cli, 'auth', 'export', '--output', cookieFile,
+    '--cookie-source', 'chrome', '--chrome-profile', join(profile, 'Default'),
+    '--platform', 'xhs', '--json'
+  ], { env, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] })
+  return res.status === 0
 }

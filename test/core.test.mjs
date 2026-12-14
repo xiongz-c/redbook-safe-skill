@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, mkdirSync, 
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { browser, cli, decode, serial, valid } from '../scripts/core.mjs'
-import { sms } from '../scripts/login.mjs'
+import { browser, cli, cooldownMs, decode, serial, valid } from '../scripts/core.mjs'
+import { sms, waitForBrowser } from '../scripts/login.mjs'
 
 function temp(t) {
   const dir = mkdtempSync(join(tmpdir(), 'redbook-test-'))
@@ -87,4 +87,77 @@ test('no-browser CLI contract with a synthetic upstream and isolated HOME', t =>
 
 test('login rejects other origins before prompting', async () => {
   await assert.rejects(sms({ url:()=>'https://example.org/' }, () => assert.fail()), /unexpected_origin/)
+})
+
+test('expanded read commands and opt-in write commands validation', () => {
+  for (const cmd of ['health', 'feed', 'boards']) {
+    assert.ok(valid([cmd]))
+    assert.equal(valid([cmd, 'extra']), false)
+  }
+  for (const cmd of ['board', 'followers', 'following', 'analyze-viral']) {
+    assert.ok(valid([cmd, 'target']))
+    assert.equal(valid([cmd]), false)
+  }
+  assert.ok(valid(['viral-template', 'url1', 'url2']))
+  assert.ok(valid(['account-report', 'user1', 'user2']))
+  assert.equal(valid(['post', '--title', 'hi'], {}), false)
+  assert.ok(valid(['post', '--title', 'hi'], { REDBOOK_SAFE_ALLOW_WRITE: '1' }))
+  assert.equal(valid(['post', '--chrome-profile', '/tmp'], { REDBOOK_SAFE_ALLOW_WRITE: '1' }), false)
+})
+
+test('login-sms validation and invalid input handling', async () => {
+  assert.ok(valid(['login-sms', '13800138000']))
+  assert.ok(valid(['login-sms', '13800138000', '123456']))
+  assert.equal(valid(['login-sms']), false)
+  assert.equal(valid(['login-sms', '--help']), false)
+  assert.equal(valid(['login-sms', '13800138000', '123456', 'extra']), false)
+  const { smsLogin } = await import('../scripts/login.mjs')
+  assert.deepEqual(await smsLogin('bad-phone'), { status: 'invalid_input' })
+  assert.deepEqual(await smsLogin('13800138000', 'abc'), { status: 'invalid_input' })
+})
+
+test('cooldownMs respects disable flag, jitter pct, and write tier', () => {
+  assert.equal(cooldownMs('search', { REDBOOK_SAFE_DISABLE: '1' }), 0)
+  assert.equal(cooldownMs('search', { REDBOOK_SAFE_JITTER_PCT: '0' }), 10_000)
+  assert.equal(cooldownMs('read', { REDBOOK_SAFE_JITTER_PCT: '0' }), 20_000)
+  assert.equal(cooldownMs('post', { REDBOOK_SAFE_JITTER_PCT: '0' }), 180_000)
+  const sample = cooldownMs('search', { REDBOOK_SAFE_JITTER_PCT: '50' })
+  assert.ok(sample >= 5_000 && sample <= 15_000)
+})
+
+test('desktop login accepts no arguments and handles missing display without a prompt', t => {
+  assert.ok(valid(['login-browser']))
+  assert.equal(valid(['login-browser', 'extra']), false)
+  if (process.platform !== 'linux') return
+  const res = spawnSync(process.execPath, ['scripts/run.mjs', 'login-browser'], {
+    encoding: 'utf8', env: { HOME: temp(t), REDBOOK_SAFE_HOME: temp(t), PATH: '' }
+  })
+  assert.equal(res.status, 1)
+  assert.deepEqual(JSON.parse(res.stdout), { status: 'desktop_required' })
+})
+
+test('desktop exit only signals submission, with distinct error and timeout paths', async () => {
+  const { EventEmitter } = await import('node:events')
+  for (const [code, status] of [[0, 'submitted'], [1, 'browser_launch_failed'], [null, 'browser_launch_failed']]) {
+    const child = new EventEmitter()
+    const pending = waitForBrowser(child)
+    child.emit('close', code)
+    assert.deepEqual(await pending, { status })
+  }
+  const child = new EventEmitter()
+  child.unref = () => {}
+  assert.deepEqual(await waitForBrowser(child, 5), { status: 'login_timeout' })
+})
+
+test('write commands fail closed with write_disabled unless enabled', t => {
+  const dir = temp(t)
+  cpSync('scripts', join(dir, 'scripts'), { recursive: true })
+  const dist = join(dir, 'node_modules/@lucasygu/redbook/dist')
+  mkdirSync(dist, { recursive: true })
+  writeFileSync(join(dist, 'cli.js'), 'console.log("{}")')
+  const res = spawnSync(process.execPath, [join(dir, 'scripts/run.mjs'), 'like', 'https://www.xiaohongshu.com/explore/123'], {
+    encoding: 'utf8', env: { HOME: dir, USERPROFILE: dir, PATH: '', REDBOOK_SAFE_HOME: temp(t) }
+  })
+  assert.equal(res.status, 1)
+  assert.deepEqual(JSON.parse(res.stdout), { status: 'write_disabled' })
 })
