@@ -1,0 +1,16 @@
+{
+  "name": "redbook-safe-skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A read-only Xiaohongshu agent skill powered by @lucasygu/redbook",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "doctor": "node scripts/run.mjs doctor",
+    "login": "node scripts/run.mjs login"
+  },
+  "dependencies": { "@lucasygu/redbook": "0.8.2" },
+  "optionalDependencies": { "playwright-core": "1.66.0" }
+}
