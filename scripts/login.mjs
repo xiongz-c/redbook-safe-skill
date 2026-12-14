@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import { stdin, stderr } from 'node:process'
+import { spawn } from 'node:child_process'
 import { browser, profile } from './core.mjs'
 
 const origin = 'https://www.xiaohongshu.com'
@@ -70,4 +71,31 @@ export async function login() {
   } finally {
     if (context) await context.close()
   }
+}
+
+// Launch the installed browser directly. The site owns the entire interaction.
+export async function browserLogin() {
+  if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY)
+    return { status: 'desktop_required' }
+  const executablePath = browser()
+  if (!executablePath) return { status: 'browser_required' }
+  return waitForBrowser(spawn(executablePath, [
+    '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
+    '--disable-background-mode', '--new-window', origin + '/explore'
+  ], { stdio: 'ignore' }))
+}
+
+export function waitForBrowser(child, timeout = 300000) {
+  return new Promise(resolve => {
+    const finish = status => {
+      clearTimeout(timer)
+      resolve({ status })
+    }
+    const timer = setTimeout(() => {
+      child.unref()
+      finish('login_timeout')
+    }, timeout)
+    child.once('error', () => finish('browser_launch_failed'))
+    child.once('close', code => finish(code === 0 ? 'submitted' : 'browser_launch_failed'))
+  })
 }

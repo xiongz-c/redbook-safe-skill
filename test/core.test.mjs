@@ -88,3 +88,28 @@ test('no-browser CLI contract with a synthetic upstream and isolated HOME', t =>
 test('login rejects other origins before prompting', async () => {
   await assert.rejects(sms({ url:()=>'https://example.org/' }, () => assert.fail()), /unexpected_origin/)
 })
+
+test('desktop login accepts no arguments and handles missing display without a prompt', t => {
+  assert.ok(valid(['login-browser']))
+  assert.equal(valid(['login-browser', 'extra']), false)
+  if (process.platform !== 'linux') return
+  const res = spawnSync(process.execPath, ['scripts/run.mjs', 'login-browser'], {
+    encoding: 'utf8', env: { HOME: temp(t), REDBOOK_SAFE_HOME: temp(t), PATH: '' }
+  })
+  assert.equal(res.status, 1)
+  assert.deepEqual(JSON.parse(res.stdout), { status: 'desktop_required' })
+})
+
+test('desktop exit only signals submission, with distinct error and timeout paths', async () => {
+  const { EventEmitter } = await import('node:events')
+  const { waitForBrowser } = await import('../scripts/login.mjs')
+  for (const [code, status] of [[0, 'submitted'], [1, 'browser_launch_failed'], [null, 'browser_launch_failed']]) {
+    const child = new EventEmitter()
+    const pending = waitForBrowser(child)
+    child.emit('close', code)
+    assert.deepEqual(await pending, { status })
+  }
+  const child = new EventEmitter()
+  child.unref = () => {}
+  assert.deepEqual(await waitForBrowser(child, 5), { status: 'login_timeout' })
+})

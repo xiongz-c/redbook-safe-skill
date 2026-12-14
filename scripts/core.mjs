@@ -11,7 +11,7 @@ export const root = process.env.REDBOOK_SAFE_HOME || join(homedir(), '.redbook-s
 export const profile = join(root, 'profile')
 export const detail = new Set(['read', 'comments'])
 const single = new Set(['search', 'topics', 'user', 'user-posts', ...detail])
-const zero = new Set(['doctor', 'login', 'whoami', 'favorites'])
+const zero = new Set(['doctor', 'login', 'login-browser', 'whoami', 'favorites'])
 
 export function valid([cmd, ...args]) {
   if (zero.has(cmd)) return args.length === 0

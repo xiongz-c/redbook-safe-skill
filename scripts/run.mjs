@@ -2,7 +2,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { browser, cli, detail, query, root, serial, valid } from './core.mjs'
-import { login } from './login.mjs'
+import { login, browserLogin } from './login.mjs'
 
 async function main(argv) {
   if (!valid(argv)) return { status: 'invalid_command' }
@@ -10,8 +10,8 @@ async function main(argv) {
   if (!existsSync(cli)) return { status: 'install_required' }
   const [cmd, ...args] = argv
   const run = (name, fn) => serial(root, detail.has(name) ? 20000 : 10000, fn)
-  if (cmd === 'login') {
-    const answer = await run(cmd, login)
+  if (cmd === 'login' || cmd === 'login-browser') {
+    const answer = await run(cmd, cmd === 'login' ? login : browserLogin)
     if (answer.status !== 'submitted') return answer
     return run('whoami', () => {
       const check = query('whoami', [], true)
