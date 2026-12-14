@@ -1,5 +1,5 @@
 ---
-name: redbook-safe-skill
+name: xhs-agent-skill
 description: Search Xiaohongshu (小红书 / RedNote) notes, read comments, inspect profiles/boards/health/viral analytics, and optionally perform rate-limited writes through a serialized local CLI.
 ---
 

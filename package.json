@@ -1,8 +1,8 @@
 {
-  "name": "redbook-safe-skill",
+  "name": "xhs-agent-skill",
   "version": "0.1.0",
   "private": true,
-  "description": "A read-only Xiaohongshu agent skill powered by @lucasygu/redbook",
+  "description": "A Xiaohongshu (小红书) CLI wrapper and Agent Skill powered by @lucasygu/redbook",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },

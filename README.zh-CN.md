@@ -1,4 +1,4 @@
-# redbook-safe-skill
+# xhs-agent-skill
 
 基于 [@lucasygu/redbook](https://github.com/lucasygu/redbook) 的小红书安全 Agent Skill。支持搜索笔记、阅读评论、查看作者与收藏、主页信息流、限流检测、爆款分析，以及可选的限频写操作。不依赖特定聊天平台。
 
@@ -9,8 +9,8 @@
 需要 Node.js 22 或更高版本：
 
 ```sh
-git clone https://github.com/xiongz-c/redbook-safe-skill.git ~/.agents/skills/redbook-safe-skill
-cd ~/.agents/skills/redbook-safe-skill
+git clone https://github.com/xiongz-c/xhs-agent-skill.git ~/.agents/skills/xhs-agent-skill
+cd ~/.agents/skills/xhs-agent-skill
 npm ci --ignore-scripts
 node scripts/run.mjs doctor
 ```

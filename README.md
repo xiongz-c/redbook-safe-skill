@@ -1,4 +1,4 @@
-# redbook-safe-skill
+# xhs-agent-skill
 
 A serialized [Agent Skill](https://agentskills.io/) for Xiaohongshu (小红书) research and optional rate-limited actions, powered by [@lucasygu/redbook](https://github.com/lucasygu/redbook). Search notes, read comments, inspect profiles/boards/health/viral analytics, and optionally perform write actions with built-in cooldowns and jitter.
 
@@ -11,8 +11,8 @@ This independent project adds a command allowlist, serialized locking, randomize
 ## Quick start
 
 ```sh
-git clone https://github.com/xiongz-c/redbook-safe-skill.git ~/.agents/skills/redbook-safe-skill
-cd ~/.agents/skills/redbook-safe-skill
+git clone https://github.com/xiongz-c/xhs-agent-skill.git ~/.agents/skills/xhs-agent-skill
+cd ~/.agents/skills/xhs-agent-skill
 npm ci --ignore-scripts
 node scripts/run.mjs doctor
 ```
@@ -81,4 +81,4 @@ node checks/browser.mjs
 
 ## License and attribution
 
-[MIT](LICENSE) © 2026 redbook-safe-skill contributors. [@lucasygu/redbook 0.8.2](https://www.npmjs.com/package/@lucasygu/redbook/v/0.8.2) by Lucas Gu (MIT). [Playwright Core 1.66.0](https://github.com/microsoft/playwright) (Apache-2.0). See [third-party notices](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE) © 2026 xhs-agent-skill contributors. [@lucasygu/redbook 0.8.2](https://www.npmjs.com/package/@lucasygu/redbook/v/0.8.2) by Lucas Gu (MIT). [Playwright Core 1.66.0](https://github.com/microsoft/playwright) (Apache-2.0). See [third-party notices](THIRD_PARTY_NOTICES.md).
